@@ -1,0 +1,190 @@
+#include <iostream>
+#include <windows.h>   
+#include <conio.h>    
+#include <cstdlib>     
+#include <ctime>       
+
+using namespace std;
+
+
+const int WIDTH = 40;   // 游戏区域宽度
+const int HEIGHT = 20;  // 游戏区域高度
+enum Direction { STOP = 0, LEFT, RIGHT, UP, DOWN }; // 蛇移动方向
+
+bool gameOver;          // 游戏结束标志
+int snakeX, snakeY;     // 蛇头坐标
+int foodX, foodY;     // 食物坐标
+int score;              // 分数
+int tailX[100], tailY[100]; // 蛇身坐标数组
+int nTail;              // 蛇身长度
+Direction dir;          // 当前移动方向
+
+
+void Setup();    // 游戏初始化
+void Draw();     // 绘制游戏画面
+void Input();    // 处理键盘输入
+void Logic();    // 游戏逻辑（移动、碰撞、吃食物）
+
+
+int main() {
+    Setup();  // 初始化游戏
+    
+    // 游戏主循环
+    while (!gameOver) {
+        Draw();   // 绘制画面
+        Input();  // 读取按键
+        Logic();  // 处理逻辑
+        Sleep(200); // 控制游戏速度（数值越小速度越快）
+    }
+    
+    return 0;
+}
+
+// 游戏初始化：设置初始位置、变量
+void Setup() {
+    gameOver = false;
+    dir = STOP;  // 初始静止，等待按键开始
+    snakeX = WIDTH / 2;  // 蛇头居中
+    snakeY = HEIGHT / 2;
+    score = 0;
+    nTail = 0;  // 初始无蛇身
+    
+    // 设置随机数种子，保证食物每次位置不同
+    srand(time(0));
+    // 随机生成食物位置（不超出边界）
+    foodX = rand() % WIDTH;
+    foodY = rand() % HEIGHT;
+}
+
+// 绘制游戏画面
+void Draw() {
+    system("cls");  // 清屏
+    
+    // 绘制顶部边界
+    for (int i = 0; i < WIDTH + 2; i++)
+        cout << "#";
+    cout << endl;
+
+    // 绘制游戏区域（行）
+    for (int i = 0; i < HEIGHT; i++) {
+        for (int j = 0; j < WIDTH; j++) {
+            // 左侧边界
+            if (j == 0)
+                cout << "#";
+
+            // 绘制蛇头
+            if (i == snakeY && j == snakeX)
+                cout << "O";
+            // 绘制食物
+            else if (i == foodY && j == foodX)
+                cout << "F";
+            // 绘制蛇身
+            else {
+                bool print = false;
+                for (int k = 0; k < nTail; k++) {
+                    if (tailX[k] == j && tailY[k] == i) {
+                        cout << "o";
+                        print = true;
+                    }
+                }
+                // 空白区域
+                if (!print)
+                    cout << " ";
+            }
+
+            // 右侧边界
+            if (j == WIDTH - 1)
+                cout << "#";
+        }
+        cout << endl;
+    }
+
+    // 绘制底部边界
+    for (int i = 0; i < WIDTH + 2; i++)
+        cout << "#";
+    cout << endl;
+    
+    // 显示分数和操作提示
+    cout << "分数: " << score << endl;
+    cout << "操作：W(上) S(下) A(左) D(右)，X(退出游戏)" << endl;
+}
+
+// 处理键盘输入（WASD 控制方向，X 退出）
+void Input() {
+    // _kbhit() 检测是否有按键按下
+    if (_kbhit()) {
+        switch (_getch()) { // 读取按键
+            case 'a':
+                if(dir != RIGHT) dir = LEFT;  // 禁止直接反向
+                break;
+            case 'd':
+                if(dir != LEFT) dir = RIGHT;
+                break;
+            case 'w':
+                if(dir != DOWN) dir = UP;
+                break;
+            case 's':
+                if(dir != UP) dir = DOWN;
+                break;
+            case 'x': // 按 X 退出游戏
+                gameOver = true;
+                break;
+        }
+    }
+}
+
+// 游戏核心逻辑
+void Logic() {
+    // 1. 蛇身跟随蛇头移动（从后往前更新坐标）
+    int prevX = tailX[0];
+    int prevY = tailY[0];
+    int prev2X, prev2Y;
+    tailX[0] = snakeX;
+    tailY[0] = snakeY;
+
+    for (int i = 1; i < nTail; i++) {
+        prev2X = tailX[i];
+        prev2Y = tailY[i];
+        tailX[i] = prevX;
+        tailY[i] = prevY;
+        prevX = prev2X;
+        prevY = prev2Y;
+    }
+
+    // 2. 蛇头移动
+    switch (dir) {
+        case LEFT:
+            snakeX--;
+            break;
+        case RIGHT:
+            snakeX++;
+            break;
+        case UP:
+            snakeY--;
+            break;
+        case DOWN:
+            snakeY++;
+            break;
+        default:
+            break;
+    }
+
+    // 3. 撞墙判断 → 游戏结束
+    if (snakeX < 0 || snakeX >= WIDTH || snakeY < 0 || snakeY >= HEIGHT)
+        gameOver = true;
+
+    // 4. 撞自身判断 → 游戏结束
+    for (int i = 0; i < nTail; i++) {
+        if (tailX[i] == snakeX && tailY[i] == snakeY)
+            gameOver = true;
+    }
+
+    // 5. 吃到食物 → 加分、增长蛇身、重新生成食物
+    if (snakeX == foodX && snakeY == foodY) {
+        score += 10;    // 每吃一个食物 +10 分
+        nTail++;        // 蛇身长度+1
+        // 重新随机生成食物
+        foodX = rand() % WIDTH;
+        foodY = rand() % HEIGHT;
+    }
+}
